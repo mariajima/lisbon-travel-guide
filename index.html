@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lisboa — A Curated Travel Guide</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --terracotta:#C4562A; --tile-blue:#1B5276; --gold:#D4AC0D;
+      --sage:#4A7C59; --warm-white:#FAF7F2; --off-white:#F2EDE6;
+      --dark:#1C1008; --mid:#5C4433; --text:#2C2015; --border:#E8E0D5;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    html,body{height:100%;overflow:hidden;}
+    body{font-family:'Inter',sans-serif;background:var(--warm-white);color:var(--text);display:flex;flex-direction:column;}
+
+    /* ─── HERO ─────────────────────────────── */
+    .hero{background:linear-gradient(135deg,#1C1008 0%,#3D1A0A 45%,#1B3A5C 100%);padding:.85rem 2rem;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:1rem;}
+    .hero-left{display:flex;align-items:baseline;gap:1rem;}
+    .hero h1{font-family:'Playfair Display',serif;font-size:2rem;color:#FAF7F2;letter-spacing:-.02em;}
+    .hero-sub{color:var(--gold);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;}
+    .hero-chips{display:flex;gap:.7rem;flex-wrap:wrap;}
+    .hero-chip{color:rgba(255,255,255,.52);font-size:.7rem;display:flex;align-items:center;gap:.25rem;}
+
+    /* ─── LEGEND OF MUSTS ──────────────────── */
+    .musts-strip{background:var(--dark);border-bottom:2px solid var(--terracotta);flex-shrink:0;padding:.5rem 1rem;}
+    .musts-head{display:flex;align-items:center;gap:.6rem;margin-bottom:.45rem;}
+    .musts-head-title{font-family:'Playfair Display',serif;font-size:.75rem;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;}
+    .musts-head-sub{font-size:.62rem;color:rgba(255,255,255,.42);letter-spacing:.05em;}
+    .musts-scroll{display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.2rem;scroll-snap-type:x mandatory;}
+    .musts-scroll::-webkit-scrollbar{height:3px;}
+    .musts-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:2px;}
+    .must-card{flex-shrink:0;scroll-snap-align:start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.4rem .7rem;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:.5rem;min-width:fit-content;}
+    .must-card:hover{background:rgba(196,86,42,.25);border-color:var(--terracotta);}
+    .must-emoji{font-size:1.1rem;line-height:1;}
+    .must-text{display:flex;flex-direction:column;}
+    .must-title{font-size:.72rem;font-weight:600;color:rgba(255,255,255,.9);white-space:nowrap;}
+    .must-where{font-size:.62rem;color:rgba(255,255,255,.45);white-space:nowrap;}
+
+    /* ─── LAYOUT ───────────────────────────── */
+    .main{display:grid;grid-template-columns:400px 1fr;flex:1;min-height:0;overflow:hidden;}
+
+    /* ─── LEFT PANEL ───────────────────────── */
+    .panel{display:flex;flex-direction:column;border-right:1px solid var(--border);min-height:0;}
+
+    .panel-tabs{display:flex;border-bottom:2px solid var(--border);flex-shrink:0;}
+    .panel-tab{flex:1;padding:.55rem .5rem;font-size:.75rem;font-weight:600;cursor:pointer;border:none;background:var(--off-white);color:var(--mid);font-family:'Inter',sans-serif;transition:all .18s;letter-spacing:.02em;}
+    .panel-tab.active{background:white;color:var(--terracotta);border-bottom:2px solid var(--terracotta);margin-bottom:-2px;}
+    .panel-tab:hover:not(.active){background:var(--warm-white);}
+
+    /* ─── EXPERIENCES VIEW ─────────────────── */
+    #view-experiences{display:flex;flex-direction:column;min-height:0;flex:1;}
+    .panel-controls{padding:.75rem;background:white;border-bottom:1px solid var(--border);flex-shrink:0;}
+    .search-bar{display:flex;align-items:center;gap:.5rem;background:var(--off-white);border:1px solid #DDD5C8;border-radius:8px;padding:.42rem .75rem;margin-bottom:.6rem;}
+    .search-bar input{border:none;background:transparent;outline:none;font-size:.82rem;color:var(--text);flex:1;font-family:'Inter',sans-serif;}
+    .filter-tags{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.45rem;}
+    .filter-tag{padding:.22rem .6rem;border-radius:20px;font-size:.65rem;font-weight:700;cursor:pointer;border:1.5px solid currentColor;transition:all .18s;background:transparent;letter-spacing:.04em;text-transform:uppercase;font-family:'Inter',sans-serif;}
+    .filter-tag:hover{opacity:.72;}
+    .filter-tag.active{color:white!important;}
+    .filter-tag[data-cat="all"]{color:#3D1A0A;} .filter-tag[data-cat="all"].active{background:#3D1A0A;}
+    .filter-tag[data-cat="food"]{color:#C4562A;} .filter-tag[data-cat="food"].active{background:#C4562A;}
+    .filter-tag[data-cat="viewpoint"]{color:#8B2020;} .filter-tag[data-cat="viewpoint"].active{background:#8B2020;}
+    .filter-tag[data-cat="walk"]{color:#7A6000;} .filter-tag[data-cat="walk"].active{background:#7A6000;}
+    .filter-tag[data-cat="museum"]{color:#1B5276;} .filter-tag[data-cat="museum"].active{background:#1B5276;}
+    .filter-tag[data-cat="park"]{color:#1E6B3C;} .filter-tag[data-cat="park"].active{background:#1E6B3C;}
+    .filter-tag[data-cat="shopping"]{color:#6C3483;} .filter-tag[data-cat="shopping"].active{background:#6C3483;}
+    .filter-tag[data-cat="fado"]{color:#922B21;} .filter-tag[data-cat="fado"].active{background:#922B21;}
+    .filter-tag[data-cat="market"]{color:#935116;} .filter-tag[data-cat="market"].active{background:#935116;}
+    .tier-row{display:flex;gap:.3rem;align-items:center;}
+    .tier-btn{padding:.2rem .55rem;border-radius:20px;font-size:.65rem;cursor:pointer;border:1.5px solid #DDD5C8;background:transparent;color:var(--mid);transition:all .18s;font-family:'Inter',sans-serif;font-weight:500;}
+    .tier-btn.active{background:var(--mid);color:white;border-color:var(--mid);}
+    .tier-legend{display:flex;gap:1rem;padding:.35rem .75rem;background:var(--off-white);border-bottom:1px solid var(--border);flex-shrink:0;}
+    .legend-item{display:flex;align-items:center;gap:.28rem;font-size:.66rem;color:var(--mid);}
+    .results-info{padding:.28rem .75rem;font-size:.66rem;color:var(--mid);background:var(--off-white);border-bottom:1px solid var(--border);flex-shrink:0;}
+    .cards-list{overflow-y:auto;flex:1;padding:.6rem;display:flex;flex-direction:column;gap:.5rem;padding-bottom:2rem;}
+    .cards-list::-webkit-scrollbar{width:3px;}
+    .cards-list::-webkit-scrollbar-thumb{background:#DDD5C8;border-radius:2px;}
+
+    /* ─── CARDS ────────────────────────────── */
+    .card{background:white;border-radius:10px;border:1.5px solid #EDE7DE;padding:.78rem;cursor:pointer;transition:all .18s;position:relative;}
+    .card:hover{border-color:var(--terracotta);box-shadow:0 3px 16px rgba(196,86,42,.14);transform:translateY(-1px);}
+    .card.highlighted{border-color:var(--terracotta);box-shadow:0 4px 20px rgba(196,86,42,.22);}
+    .card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.4rem;margin-bottom:.38rem;}
+    .card-neighborhood{font-size:.65rem;color:var(--mid);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.18rem;}
+    .card-title{font-family:'Playfair Display',serif;font-size:.95rem;font-weight:700;line-height:1.2;}
+    .tier-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+    .tier-1-dot{background:#C4562A;} .tier-2-dot{background:#1B5276;} .tier-3-dot{background:#1E6B3C;}
+    .card-tags{display:flex;gap:.22rem;flex-wrap:wrap;margin-bottom:.42rem;}
+    .tag-chip{font-size:.6rem;padding:.1rem .42rem;border-radius:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;}
+    .tag-food{background:#FDEBD0;color:#C4562A;} .tag-viewpoint{background:#FDEDEC;color:#8B2020;}
+    .tag-walk{background:#FEF9E7;color:#7A6000;} .tag-museum{background:#EBF5FB;color:#1B5276;}
+    .tag-park{background:#EAFAF1;color:#1E6B3C;} .tag-shopping{background:#F5EEF8;color:#6C3483;}
+    .tag-fado{background:#FDEDEC;color:#922B21;} .tag-market{background:#FDF2E9;color:#935116;}
+    .card-desc{font-size:.77rem;color:#5C5047;line-height:1.5;margin-bottom:.45rem;}
+    .card-tip{font-size:.71rem;line-height:1.4;padding:.32rem .5rem;border-radius:0 6px 6px 0;margin-bottom:.3rem;}
+    .tip-order{background:#FEF9E7;border-left:3px solid var(--gold);color:#7A6000;}
+    .tip-info{background:#EFF6FF;border-left:3px solid #3B82F6;color:#1E40AF;}
+    .tip-route{background:#F9F0FF;border-left:3px solid #7C3AED;color:#5B21B6;font-size:.69rem;padding:.28rem .5rem;}
+    .card-footer{display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin-top:.48rem;}
+    .card-meta-items{display:flex;gap:.55rem;font-size:.68rem;color:var(--mid);}
+    .card-meta-items span{display:flex;align-items:center;gap:.2rem;}
+    .card-actions{display:flex;gap:.32rem;}
+    .btn-maps{font-size:.67rem;padding:.26rem .52rem;border-radius:6px;border:1px solid #DDD5C8;background:transparent;cursor:pointer;color:var(--mid);text-decoration:none;font-family:'Inter',sans-serif;transition:all .15s;white-space:nowrap;}
+    .btn-maps:hover{border-color:var(--terracotta);color:var(--terracotta);}
+    .btn-add{font-size:.67rem;padding:.26rem .55rem;border-radius:6px;border:none;background:var(--terracotta);cursor:pointer;color:white;font-family:'Inter',sans-serif;font-weight:600;transition:all .15s;white-space:nowrap;}
+    .btn-add:hover{background:#A84122;}
+    .btn-add.planned{background:var(--sage);}
+    .btn-add.planned:hover{background:#3A6347;}
+
+    /* ─── BIB GOURMANDS VIEW ───────────────── */
+    #view-gourmands{display:none;flex-direction:column;min-height:0;flex:1;overflow-y:auto;}
+    #view-gourmands::-webkit-scrollbar{width:3px;}
+    #view-gourmands::-webkit-scrollbar-thumb{background:#DDD5C8;border-radius:2px;}
+    .bib-intro{padding:.75rem;background:linear-gradient(135deg,#3D1A0A,#1B3A5C);color:white;flex-shrink:0;}
+    .bib-intro-title{font-family:'Playfair Display',serif;font-size:1.05rem;font-weight:700;margin-bottom:.2rem;}
+    .bib-intro-sub{font-size:.72rem;color:rgba(255,255,255,.6);line-height:1.4;}
+    .bib-section{padding:.6rem .75rem;}
+    .bib-section-head{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;padding-bottom:.35rem;border-bottom:2px solid var(--border);}
+    .bib-section-icon{font-size:1.1rem;}
+    .bib-section-title{font-family:'Playfair Display',serif;font-size:.9rem;font-weight:700;color:var(--dark);}
+    .bib-item{background:white;border:1.5px solid #EDE7DE;border-radius:9px;padding:.65rem .7rem;margin-bottom:.42rem;transition:border-color .15s;}
+    .bib-item:hover{border-color:var(--terracotta);}
+    .bib-item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:.4rem;margin-bottom:.25rem;}
+    .bib-item-name{font-family:'Playfair Display',serif;font-size:.88rem;font-weight:700;line-height:1.2;}
+    .bib-price{font-size:.68rem;font-weight:700;color:var(--sage);white-space:nowrap;background:#EAFAF1;padding:.08rem .38rem;border-radius:8px;}
+    .bib-where{font-size:.66rem;color:var(--mid);letter-spacing:.04em;margin-bottom:.28rem;}
+    .bib-desc{font-size:.75rem;color:#5C5047;line-height:1.45;margin-bottom:.3rem;}
+    .bib-tip-text{font-size:.7rem;background:#FEF9E7;border-left:3px solid var(--gold);color:#7A6000;padding:.28rem .45rem;border-radius:0 5px 5px 0;line-height:1.35;}
+
+    /* ─── SOURCES SECTION ──────────────────── */
+    .sources-section{padding:.6rem .75rem .8rem;border-top:2px dashed var(--border);margin-top:.4rem;}
+    .sources-toggle{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:.3rem 0;}
+    .sources-title{font-size:.7rem;font-weight:700;color:var(--mid);text-transform:uppercase;letter-spacing:.1em;}
+    .sources-chevron{font-size:.75rem;color:var(--mid);transition:transform .2s;}
+    .sources-chevron.open{transform:rotate(180deg);}
+    .sources-list{margin-top:.4rem;display:flex;flex-direction:column;gap:.2rem;}
+    .source-link{font-size:.68rem;color:var(--tile-blue);text-decoration:none;display:flex;align-items:center;gap:.3rem;padding:.18rem 0;transition:color .15s;}
+    .source-link:hover{color:var(--terracotta);}
+    .source-link::before{content:"↗";font-size:.6rem;opacity:.6;}
+
+    /* ─── MAP ──────────────────────────────── */
+    #map{width:100%;height:100%;}
+
+    /* ─── PLANNER ──────────────────────────── */
+    .planner{position:fixed;bottom:0;left:0;right:0;z-index:1000;background:white;border-top:2px solid var(--terracotta);box-shadow:0 -4px 24px rgba(0,0,0,.1);}
+    .planner-header{display:flex;align-items:center;justify-content:space-between;padding:.52rem 1.5rem;background:var(--dark);cursor:pointer;}
+    .planner-title{font-family:'Playfair Display',serif;font-size:.92rem;font-weight:700;color:white;display:flex;align-items:center;gap:.65rem;}
+    .plan-badge{background:var(--terracotta);color:white;border-radius:10px;padding:.08rem .5rem;font-size:.63rem;font-weight:700;font-family:'Inter',sans-serif;}
+    .planner-controls{display:flex;align-items:center;gap:.9rem;}
+    .days-label{color:rgba(255,255,255,.6);font-size:.72rem;}
+    .days-select{padding:.17rem .42rem;border-radius:5px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.09);color:white;font-family:'Inter',sans-serif;font-size:.72rem;cursor:pointer;outline:none;}
+    .days-select option{background:#1C1008;color:white;}
+    .toggle-btn{background:none;border:none;color:white;font-size:.95rem;cursor:pointer;padding:.1rem;}
+    .planner-body{overflow-x:auto;}
+    .days-grid{display:flex;min-width:max-content;}
+    .day-col{min-width:200px;max-width:200px;border-right:1px solid var(--border);padding:.6rem .7rem;}
+    .day-col-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem;}
+    .day-col-title{font-family:'Playfair Display',serif;font-size:.8rem;font-weight:700;color:var(--dark);}
+    .day-time-est{font-size:.6rem;color:var(--mid);background:var(--off-white);padding:.08rem .38rem;border-radius:8px;}
+    .day-empty{color:#BBA898;font-size:.7rem;font-style:italic;padding:.25rem 0;}
+    .day-item{display:flex;align-items:center;gap:.3rem;padding:.28rem .42rem;border-radius:6px;background:var(--off-white);margin-bottom:.22rem;cursor:pointer;transition:background .12s;}
+    .day-item:hover{background:#EDE7DE;}
+    .day-item-name{flex:1;font-size:.7rem;color:var(--text);line-height:1.2;}
+    .day-remove{background:none;border:none;color:#C0B0A8;cursor:pointer;font-size:.82rem;line-height:1;padding:0 .08rem;}
+    .day-remove:hover{color:var(--terracotta);}
+
+    /* ─── DAY POPUP ────────────────────────── */
+    .day-popup{position:fixed;background:white;border:2px solid var(--terracotta);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,.18);padding:.42rem;z-index:2000;min-width:125px;display:none;}
+    .day-popup.open{display:block;}
+    .day-popup-head{font-size:.63rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mid);padding:.18rem .42rem .35rem;border-bottom:1px solid var(--border);margin-bottom:.28rem;}
+    .day-opt{padding:.35rem .5rem;border-radius:5px;cursor:pointer;font-size:.76rem;transition:background .12s;}
+    .day-opt:hover{background:var(--off-white);color:var(--terracotta);}
+
+    /* ─── LEAFLET OVERRIDES ─────────────────── */
+    .leaflet-popup-content-wrapper{border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.15);}
+    .leaflet-popup-content{margin:10px 12px;}
+    .map-popup h4{font-family:'Playfair Display',serif;font-size:.88rem;margin-bottom:3px;}
+    .mp-hood{font-size:.65rem;color:#888;margin-bottom:5px;letter-spacing:.06em;text-transform:uppercase;}
+    .mp-tags{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:6px;}
+    .mp-link{font-size:.68rem;color:var(--terracotta);text-decoration:none;border:1px solid var(--terracotta);padding:2px 8px;border-radius:4px;display:inline-block;}
+    .mp-link:hover{background:var(--terracotta);color:white;}
+  </style>
+</head>
+<body>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="hero-left">
+    <h1>Lisboa</h1>
+    <span class="hero-sub">A Curated Travel Guide</span>
+  </div>
+  <div class="hero-chips">
+    <span class="hero-chip">🗺 37 Experiences</span>
+    <span class="hero-chip">🍽 14 Restaurants &amp; Fado</span>
+    <span class="hero-chip">🛍 Local Designers</span>
+    <span class="hero-chip">🌅 Sunset Spots</span>
+    <span class="hero-chip">📍 Interactive Map</span>
+  </div>
+</header>
+
+<!-- LEGEND OF MUSTS -->
+<div class="musts-strip">
+  <div class="musts-head">
+    <span class="musts-head-title">✦ Legend of Musts</span>
+    <span class="musts-head-sub">— Click any card to find it on the map</span>
+  </div>
+  <div class="musts-scroll" id="musts-scroll"></div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+
+  <!-- LEFT PANEL -->
+  <aside class="panel">
+
+    <!-- Tab switcher -->
+    <div class="panel-tabs">
+      <button class="panel-tab active" data-tab="experiences" onclick="switchTab('experiences')">📍 Experiences</button>
+      <button class="panel-tab" data-tab="gourmands" onclick="switchTab('gourmands')">🍴 Bib Gourmands</button>
+    </div>
+
+    <!-- ── EXPERIENCES VIEW ── -->
+    <div id="view-experiences">
+      <div class="panel-controls">
+        <div class="search-bar">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#AAA" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="search-input" placeholder="Search places, neighborhoods, tags…">
+        </div>
+        <div class="filter-tags">
+          <button class="filter-tag active" data-cat="all">All</button>
+          <button class="filter-tag" data-cat="food">Food</button>
+          <button class="filter-tag" data-cat="viewpoint">Views</button>
+          <button class="filter-tag" data-cat="walk">Walks</button>
+          <button class="filter-tag" data-cat="museum">Museums</button>
+          <button class="filter-tag" data-cat="park">Parks</button>
+          <button class="filter-tag" data-cat="shopping">Shopping</button>
+          <button class="filter-tag" data-cat="fado">Fado</button>
+          <button class="filter-tag" data-cat="market">Markets</button>
+        </div>
+        <div class="tier-row">
+          <button class="tier-btn active" data-tier="all">All Tiers</button>
+          <button class="tier-btn" data-tier="1"><span style="color:#C4562A">●</span> Must-Do</button>
+          <button class="tier-btn" data-tier="2"><span style="color:#1B5276">●</span> Recommended</button>
+          <button class="tier-btn" data-tier="3"><span style="color:#1E6B3C">●</span> Worth It</button>
+        </div>
+      </div>
+      <div class="tier-legend">
+        <div class="legend-item"><span class="tier-dot tier-1-dot"></span> Must-Do</div>
+        <div class="legend-item"><span class="tier-dot tier-2-dot"></span> Highly Recommended</div>
+        <div class="legend-item"><span class="tier-dot tier-3-dot"></span> Worth Visiting</div>
+      </div>
+      <div class="results-info" id="results-info">Loading…</div>
+      <div class="cards-list" id="cards-list">
+        <!-- cards injected by JS -->
+        <div class="sources-section" id="sources-section">
+          <div class="sources-toggle" onclick="toggleSources()">
+            <span class="sources-title">📚 Sources &amp; Credits</span>
+            <span class="sources-chevron" id="sources-chevron">▾</span>
+          </div>
+          <div class="sources-list" id="sources-list" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── BIB GOURMANDS VIEW ── -->
+    <div id="view-gourmands">
+      <div class="bib-intro">
+        <div class="bib-intro-title">Bib Gourmands — Lisboa</div>
+        <div class="bib-intro-sub">A food lover's bible to the city: iconic bites, seafood temples, tasting menus, fado dinners, and where locals actually eat. Organized by mood and moment.</div>
+      </div>
+      <div id="bib-content"></div>
+    </div>
+
+  </aside>
+
+  <!-- MAP -->
+  <div id="map"></div>
+</div>
+
+<!-- PLANNER -->
+<div class="planner" id="planner">
+  <div class="planner-header" onclick="togglePlanner()">
+    <div class="planner-title">
+      ✦ Your Lisbon Itinerary
+      <span class="plan-badge" id="plan-badge">0 added</span>
+    </div>
+    <div class="planner-controls" onclick="event.stopPropagation()">
+      <span class="days-label">Days in Lisbon:</span>
+      <select class="days-select" id="days-select" onchange="updateDays()">
+        <option value="1">1 day</option>
+        <option value="2">2 days</option>
+        <option value="3" selected>3 days</option>
+        <option value="4">4 days</option>
+        <option value="5">5 days</option>
+        <option value="6">6 days</option>
+        <option value="7">7 days</option>
+      </select>
+      <button class="toggle-btn" id="toggle-btn">▼</button>
+    </div>
+  </div>
+  <div class="planner-body" id="planner-body">
+    <div class="days-grid" id="days-grid"></div>
+  </div>
+</div>
+
+<!-- Day-picker popup -->
+<div class="day-popup" id="day-popup">
+  <div class="day-popup-head">Add to which day?</div>
+  <div id="day-opts"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ════════════════════════════
+// ACTIVITIES DATA
+// ════════════════════════════
+const activities = [
+  // TIER 1 — MUST-DO
+  {id:1,tier:1,name:"Pastéis de Belém",neighborhood:"Belém",lat:38.6975,lng:-9.2039,category:["food"],description:"The original pastel de nata, made since 1837 from a monks' secret recipe known to only three people. Order warm at the marble counter and dust with cinnamon — one of Portugal's defining rituals.",mustOrder:"Pastel de Belém com canela e açúcar",tip:"Go before 9am or expect 30-min queues. The secret recipe has been unchanged for 190 years.",duration:"30 min",price:"€",mapsQuery:"Pastéis de Belém Lisboa"},
+  {id:2,tier:1,name:"Cervejaria Ramiro",neighborhood:"Intendente",lat:38.7225,lng:-9.1375,category:["food"],description:"Lisbon's most important seafood restaurant, open since 1956, in a magnificent art deco setting. Order live from the tank — barnacles, stuffed crab, gambas à guilho — and close with their legendary steak sandwich on brioche.",mustOrder:"Gambas à guilho + Sapateira recheada + Prego no pão",tip:"No reservations — queue system. Arrive 15 min before opening. Ask for the price list before ordering (seafood priced by weight).",duration:"1.5–2 hrs",price:"€€€",mapsQuery:"Cervejaria Ramiro Lisboa"},
+  {id:3,tier:1,name:"Miradouro da Graça — Sunset",neighborhood:"Graça",lat:38.7183,lng:-9.1274,category:["viewpoint"],description:"The finest sunset viewpoint in Lisbon — terrace faces due west, golden light over São Jorge Castle, the Tagus turns amber. A kiosk serves cold beer; musicians gather in summer.",tip:"Arrive 30 minutes before sunset for a seat. Take Tram 28 to Graça, then 3 min walk uphill.",duration:"1 hr",price:"Free",mapsQuery:"Miradouro da Graça Lisboa"},
+  {id:4,tier:1,name:"Alfama Morning Walk",neighborhood:"Alfama",lat:38.7141,lng:-9.1308,category:["walk"],description:"Wind uphill from the Sé Cathedral through cobblestoned lanes past azulejo façades, laundry on lines, and sleeping cats. Reach São Jorge Castle before crowds for views over all of Lisbon and the Tagus.",tip:"Start before 9am for quiet streets. Wear proper walking shoes — steep and uneven cobblestone.",route:"Sé Cathedral → Santa Luzia → Portas do Sol → Castelo São Jorge → Miradouro da Graça",duration:"2–3 hrs",price:"Free (castle €15)",mapsQuery:"Alfama Lisboa"},
+  {id:5,tier:1,name:"Mosteiro dos Jerónimos",neighborhood:"Belém",lat:38.6979,lng:-9.2065,category:["museum"],description:"UNESCO-listed Manueline masterpiece built to celebrate Vasco da Gama's India voyage. The two-story cloister is extraordinary — intricate stonework of ropes, coral, and armillary spheres. One of Portugal's most beautiful buildings.",tip:"Book tickets online to skip queues. Combine with Pastéis de Belém and Torre de Belém for a full Belém morning.",duration:"1.5 hrs",price:"€10 (free 1st Sunday)",mapsQuery:"Mosteiro dos Jerónimos Lisboa"},
+  {id:6,tier:1,name:"Time Out Market",neighborhood:"Cais do Sodré",lat:38.7069,lng:-9.1451,category:["food","market"],description:"Europe's finest food hall — curated by Time Out Lisboa with Michelin-starred chef stalls alongside pastelarias and natural wine bars. Perfect for sampling multiple Portuguese flavors in a single sitting.",tip:"Go at 12:30pm before lunch rush. Must-try: Manteigaria pastéis, Zero Zero pizza, Chef Sá Pessoa's stall, vinho verde at the bar.",duration:"1.5 hrs",price:"€€",mapsQuery:"Time Out Market Lisboa"},
+  {id:7,tier:1,name:"Museu Calouste Gulbenkian",neighborhood:"Avenidas Novas",lat:38.7355,lng:-9.1561,category:["museum"],description:"One of the world's great private collections — Egyptian antiquities, Persian carpets, Rembrandt, Renoir, Monet, and Lalique jewelry assembled by oil magnate Gulbenkian. The mid-century building and park garden are equally world-class.",tip:"Combine with the Coleção Moderna wing (included in ticket) for contemporary Portuguese art. The garden café is excellent.",duration:"2–3 hrs",price:"€10",mapsQuery:"Museu Calouste Gulbenkian Lisboa"},
+  {id:8,tier:1,name:"A Vida Portuguesa",neighborhood:"Chiado",lat:38.7102,lng:-9.1415,category:["shopping"],description:"The definitive archive of Portuguese craft and heritage — willow-straw baskets, Alentejo wool rugs, azulejo tiles, vintage-packaged soaps, artisanal sardine tins. Founded 2007 by journalist Catarina Portas in a former perfume factory.",tip:"The Intendente branch has the best pantry section. Chiado store is most atmospheric. Great for non-touristy gifts.",duration:"45 min",price:"€–€€€",mapsQuery:"A Vida Portuguesa Chiado Lisboa"},
+  {id:9,tier:1,name:"Fado at Mesa de Frades",neighborhood:"Alfama",lat:38.7131,lng:-9.1310,category:["fado"],description:"Intimate fado in a former 18th-century chapel with extraordinary blue azulejo walls. Twelve candlelit tables, acclaimed fadistas, and traditional Portuguese food — one of Lisbon's most atmospheric venues.",mustOrder:"Bacalhau assado no forno + house red wine",tip:"Book 2–3 weeks ahead — only 12 tables. Show starts ~10pm. Smart-casual. The azulejo walls alone are worth the visit.",duration:"3 hrs",price:"€€€",mapsQuery:"Mesa de Frades Lisboa"},
+  {id:10,tier:1,name:"LX Factory",neighborhood:"Alcântara",lat:38.7030,lng:-9.1802,category:["shopping","food","market"],description:"A 19th-century industrial complex transformed into Lisbon's most creative hub — independent designers, concept stores, restaurants, a cinema, and the spectacular Ler Devagar bookshop. Sunday outdoor market under the 25 de Abril bridge is unmissable.",tip:"Sunday morning for the outdoor market (10am–6pm). Ler Devagar bookshop — bicycle hanging from the ceiling — is a must.",duration:"2–3 hrs",price:"Free entry",mapsQuery:"LX Factory Lisboa"},
+  // TIER 2 — HIGHLY RECOMMENDED
+  {id:11,tier:2,name:"Belcanto",neighborhood:"Chiado",lat:38.7098,lng:-9.1421,category:["food"],description:"José Avillez's two-Michelin-star crown jewel — Portuguese terroir elevated through avant-garde technique. Each course reimagines a chapter of Portuguese culinary history. One of Iberia's finest restaurants.",mustOrder:"Chef's seasonal tasting menu",tip:"Book 2–3 months ahead. Tasting menus only. Smart dress. The shorter lunch menu is excellent value.",duration:"3 hrs",price:"€€€€",mapsQuery:"Belcanto Lisboa"},
+  {id:12,tier:2,name:"Prado Restaurante",neighborhood:"Mouraria",lat:38.7162,lng:-9.1395,category:["food"],description:"Lisbon's farm-to-table pioneer — 100% local, seasonal, organic. Handwritten menu changes daily. Unpretentious Mouraria setting, deeply sophisticated cooking.",tip:"No menu online — surrender to the day's selection. Reserve 1–2 weeks ahead. Ask what came in that morning.",duration:"2 hrs",price:"€€€",mapsQuery:"Prado Restaurante Lisboa"},
+  {id:13,tier:2,name:"Miradouro da Senhora do Monte",neighborhood:"Graça",lat:38.7190,lng:-9.1262,category:["viewpoint"],description:"Lisbon's highest accessible viewpoint — a sweeping 270° panorama from São Jorge Castle to the 25 de Abril bridge and Cristo Rei. Wonderfully uncrowded at dawn.",tip:"Best 8–9am before tour groups. Tram 28 to Graça then 5-min walk uphill. The tiny chapel next door is often open.",duration:"45 min",price:"Free",mapsQuery:"Miradouro Nossa Senhora do Monte Lisboa"},
+  {id:14,tier:2,name:"Torre de Belém + Riverside Walk",neighborhood:"Belém",lat:38.6917,lng:-9.2160,category:["museum","walk"],description:"The iconic Manueline tower rising from the Tagus, built in 1519. Walk the 1.5km riverside promenade from Jerónimos past the Padrão dos Descobrimentos to reach it at golden hour when the limestone turns honey-gold.",tip:"Long queues in summer. The riverside walk is the real experience — the interior is cramped.",duration:"1.5 hrs",price:"€6",mapsQuery:"Torre de Belém Lisboa"},
+  {id:15,tier:2,name:"Feira da Ladra",neighborhood:"Alfama",lat:38.7182,lng:-9.1286,category:["market"],description:"Lisbon's legendary 'Thief's Market' spreading across Campo de Santa Clara since the 13th century. Antiques, vintage clothing, old books, African crafts, azulejo panels, and random treasures.",tip:"Tuesdays and Saturdays 9am–5pm only. Go early (8am) for the best finds. Bring cash; prices are negotiable.",duration:"2 hrs",price:"Free entry",mapsQuery:"Feira da Ladra Lisboa"},
+  {id:16,tier:2,name:"MAAT",neighborhood:"Belém",lat:38.7023,lng:-9.1849,category:["museum"],description:"Museum of Art, Architecture and Technology — a stunning rippling white building by Amanda Levete hugging the Tagus. Walk the curved rooftop for sweeping river views. Rotating contemporary and digital art program.",tip:"Check current exhibitions before going. The rooftop walk is free. Combine with LX Factory nearby.",duration:"1.5 hrs",price:"€9",mapsQuery:"MAAT Lisboa"},
+  {id:17,tier:2,name:"Embaixada",neighborhood:"Príncipe Real",lat:38.7164,lng:-9.1519,category:["shopping"],description:"A neo-Moorish 19th-century palace transformed into a gallery of Portuguese designers — fashion, ceramics, eco-cosmetics, jewelry, and interior objects spread across ornate tiled salons and a beautiful courtyard.",tip:"Browse all three floors — each ornate room houses a different brand. The building architecture alone justifies entering.",duration:"1 hr",price:"Free entry",mapsQuery:"Embaixada Lisboa Príncipe Real"},
+  {id:18,tier:2,name:"Jardim da Estrela",neighborhood:"Estrela",lat:38.7117,lng:-9.1600,category:["park"],description:"Lisbon's most beloved park — English garden design with ponds, resident ducks, century-old trees, and the iconic wrought-iron bandstand. Locals read newspapers here on Sunday mornings. The kiosk café is excellent.",tip:"Combine with the Basílica da Estrela across the street and Café de São Bento restaurant 5 min away.",duration:"1 hr",price:"Free",mapsQuery:"Jardim da Estrela Lisboa"},
+  {id:19,tier:2,name:"Miradouro de Santa Catarina",neighborhood:"Bairro Alto",lat:38.7076,lng:-9.1458,category:["viewpoint"],description:"The bohemian sunset viewpoint — students, musicians, and artists gather around the Adamastor monster statue with cold beers from the kiosk. Views over the Tagus and Ponte 25 de Abril. The most alive miradouro in Lisbon.",tip:"Very casual atmosphere. Near the Bica funicular — ride it up or down. Arrive 30 min before sunset.",duration:"1 hr",price:"Free",mapsQuery:"Miradouro de Santa Catarina Lisboa"},
+  {id:20,tier:2,name:"A Taberna do Mar",neighborhood:"Graça",lat:38.7183,lng:-9.1264,category:["food"],description:"A tiny eight-table tavern where Japanese technique meets Portuguese fishing tradition — sardine nigiri with sea salt, grilled mackerel with ponzu, sardine flan. One of Lisbon's most inventive restaurants.",mustOrder:"Sardine nigiri + daily catch preparation",tip:"Book well ahead — 8 tables only. Trust the chef completely. Combine with Miradouro da Graça for sunset.",duration:"2 hrs",price:"€€€",mapsQuery:"A Taberna do Mar Lisboa"},
+  {id:21,tier:2,name:"Bairro Alto → Chiado Sunset Walk",neighborhood:"Bairro Alto",lat:38.7115,lng:-9.1449,category:["walk"],description:"The perfect late afternoon route — ride the Glória funicular up to São Pedro de Alcântara viewpoint, stroll through Bairro Alto's graffiti-painted streets, descend to Chiado's bookshops, and end at Santa Catarina for sunset.",tip:"Livraria Bertrand in Chiado is the world's oldest operating bookshop (open since 1732) — don't skip it.",route:"Glória Funicular → São Pedro de Alcântara → Bairro Alto → Chiado → Bertrand → Santa Catarina",duration:"2–2.5 hrs",price:"€4 funicular",mapsQuery:"Glória Funicular Lisboa"},
+  {id:22,tier:2,name:"Manteigaria",neighborhood:"Chiado",lat:38.7092,lng:-9.1430,category:["food"],description:"The best pastel de nata in central Lisbon — made continuously in a glass-fronted kitchen you can watch. Served warm with cinnamon, crispy shell, impossibly soft custard center. Queue moves fast.",mustOrder:"Pastel de nata + bica (espresso)",tip:"Order 3 minimum. Eat immediately while still warm. Most atmospheric at the Chiado location.",duration:"15 min",price:"€",mapsQuery:"Manteigaria Lisboa Chiado"},
+  {id:23,tier:2,name:"Jardim do Príncipe Real",neighborhood:"Príncipe Real",lat:38.7144,lng:-9.1519,category:["park"],description:"The heart of Príncipe Real — tranquil square centered on a magnificent 150-year-old cedar tree, with Saturday organic market, kiosk café, antique shops, and elegant 19th-century mansions on all sides.",tip:"Saturday morning organic market (9am–2pm) is excellent for local produce and Portuguese food products. Embaixada palace is one block away.",duration:"45 min",price:"Free",mapsQuery:"Jardim do Príncipe Real Lisboa"},
+  {id:24,tier:2,name:"Belém Riverside Walk",neighborhood:"Belém",lat:38.6970,lng:-9.2065,category:["walk"],description:"Lisbon's most monumental waterfront — Jerónimos Monastery, Belém Cultural Center, Padrão dos Descobrimentos, and Torre de Belém, all strung along 2km of Tagus shore. The history of Portugal's Age of Discovery in one walk.",tip:"Morning before crowds. Golden hour light on the Tagus is extraordinary. Rent a bike at the start.",route:"Jerónimos → Museu de Marinha → Padrão dos Descobrimentos → Torre de Belém",duration:"2 hrs",price:"Free",mapsQuery:"Belém Lisboa waterfront"},
+  {id:25,tier:2,name:"A Tasca do Chico",neighborhood:"Bairro Alto",lat:38.7128,lng:-9.1447,category:["fado"],description:"One of Lisbon's most beloved fado tascas — casual, intimate, no tourist gimmicks. Excellent performers, rough wooden tables, house wine, traditional food. The raw emotion of fado at its most authentic.",mustOrder:"Bacalhau à brás + house red wine",tip:"Book ahead. Two shows per night (~8pm and 10:30pm). The food is genuinely good — arrive hungry.",duration:"2.5 hrs",price:"€€ (min. consumption)",mapsQuery:"A Tasca do Chico Lisboa"},
+  // TIER 3 — WORTH VISITING
+  {id:26,tier:3,name:"Miradouro de Santa Luzia",neighborhood:"Alfama",lat:38.7135,lng:-9.1321,category:["viewpoint"],description:"A romantic terrace adorned with bougainvillea and azulejo tile panels depicting old Lisbon before the 1755 earthquake. Overlooks Alfama rooftops toward the Tagus — perfect photography backdrop in morning light.",tip:"Best in morning or late afternoon. Small café terrace just below. Directly on the Tram 28 route.",duration:"30 min",price:"Free",mapsQuery:"Miradouro de Santa Luzia Lisboa"},
+  {id:27,tier:3,name:"Miradouro São Pedro de Alcântara",neighborhood:"Bairro Alto",lat:38.7149,lng:-9.1438,category:["viewpoint"],description:"A tiered formal garden viewpoint above Baixa — panoramic views to São Jorge Castle with a tiled landmark map identifying everything you see. Ride the Glória funicular up from Restauradores.",tip:"The tiled landmark map is unusually helpful for understanding city geography. Best in morning light.",duration:"30 min",price:"Free",mapsQuery:"Miradouro São Pedro de Alcântara Lisboa"},
+  {id:28,tier:3,name:"Museu do Fado",neighborhood:"Alfama",lat:38.7131,lng:-9.1299,category:["museum"],description:"Traces fado's history from the 1820s Alfama taverns to its UNESCO World Heritage status — instruments, original costumes, photographs, and recordings. Essential context before an evening at Mesa de Frades.",tip:"Audio guide included. Visit afternoon before your fado dinner for better appreciation. Small and well-curated.",duration:"1 hr",price:"€5",mapsQuery:"Museu do Fado Lisboa"},
+  {id:29,tier:3,name:"Museu Nacional de Arte Antiga",neighborhood:"Santos",lat:38.7044,lng:-9.1598,category:["museum"],description:"The 'Louvre of Portugal' — 350,000 pieces from 8th to 19th century, including Nuno Gonçalves' luminous Panels of Saint Vincent, Portuguese azulejos, and exceptional gold and silverwork. Overlooked by tourists.",tip:"The garden terrace café has stunning Tagus views — perfect for lunch. The Panels of Saint Vincent alone justify the visit.",duration:"2 hrs",price:"€6",mapsQuery:"Museu Nacional Arte Antiga Lisboa"},
+  {id:30,tier:3,name:"Parque Eduardo VII",neighborhood:"Marquês de Pombal",lat:38.7272,lng:-9.1527,category:["park"],description:"Lisbon's grand formal park at the top of Avenida da Liberdade — manicured hedges, panoramic esplanade over the city, and the Estufa Fria glass greenhouse — a surreal tropical secret garden worth every step.",tip:"Walk to the very top for the city panorama. Estufa Fria tropical greenhouse (€3.80) is magical and little-visited.",duration:"1 hr",price:"Free (Estufa Fria €3.80)",mapsQuery:"Parque Eduardo VII Lisboa"},
+  {id:31,tier:3,name:"Café de São Bento",neighborhood:"Rato",lat:38.7163,lng:-9.1531,category:["food"],description:"A Lisbon institution since 1982 — politicians and writers eating legendary medium-rare steaks with creamed spinach and tarte tatin at dark wood tables for 40+ years. No fuss, no menu needed.",mustOrder:"Bife à Café de São Bento + tarte tatin",tip:"Reserve ahead. Order the steak without deliberation. Dark, intimate, leather stools — the definitive Lisbon steakhouse.",duration:"1.5 hrs",price:"€€€",mapsQuery:"Café de São Bento Lisboa"},
+  {id:32,tier:3,name:"The Feeting Room",neighborhood:"Chiado",lat:38.7094,lng:-9.1412,category:["shopping"],description:"300 sq m converted bakery showcasing 100+ Portuguese designers — clothing, jewelry, ceramics, accessories — with an espresso bar on one side. Hibu streetwear, +351 cotton essentials, Inês Telles Atelier jewelry.",tip:"Ask staff for current favorites. Everything is Portuguese-made. One of the best places for gifts with a genuine story.",duration:"45 min",price:"€–€€€",mapsQuery:"The Feeting Room Lisboa"},
+  {id:33,tier:3,name:"Kintu Studio",neighborhood:"Santos",lat:38.7070,lng:-9.1490,category:["shopping"],description:"Part gallery, part artisan concept store — Têpê Ceramics stoneware, Casa Bohemia Algarve candles, woven baskets, and offbeat homeware by Portuguese makers. Ceramic workshops and pop-up events.",tip:"Ask about studio tours (€30pp) to meet the artisans. The ceramic selection is exceptional — unique pieces not found elsewhere.",duration:"45 min",price:"€–€€€",mapsQuery:"Kintu Studio Lisboa Santos"},
+  {id:34,tier:3,name:"Tram 28",neighborhood:"Alfama",lat:38.7167,lng:-9.1387,category:["walk"],description:"Lisbon's iconic yellow tram winding through Graça, Alfama, Baixa, Chiado, and Estrela — a moving window through layers of city history that no car or metro can replicate.",tip:"Board at Martim Moniz (line start) before 9am for a seat. Tourist-heavy midday. Watch for pickpockets.",duration:"40 min",price:"€3",mapsQuery:"Tram 28E Martim Moniz Lisboa"},
+  {id:35,tier:3,name:"Caza das Vellas Loreto",neighborhood:"Chiado",lat:38.7092,lng:-9.1434,category:["shopping"],description:"A candlemaker since July 14, 1789 — one of the oldest continuously operating shops in the world, still family-run. Hand-embroidered ceremonial candles, beeswax liturgical designs. A Lisbon treasure that time genuinely forgot.",tip:"Even if you don't buy: step inside and breathe the beeswax. The interior hasn't changed in centuries. City heritage shop.",duration:"20 min",price:"€–€€",mapsQuery:"Caza das Vellas Loreto Lisboa"},
+  {id:36,tier:3,name:"Jardim do Torel",neighborhood:"Liberdade",lat:38.7184,lng:-9.1409,category:["park","viewpoint"],description:"Lisbon's best-kept secret — a tiny hilltop garden with sweeping views over Baixa and the Tagus, a small public pool in summer, and almost zero tourists. Locals sunbathe and read here all afternoon.",tip:"Hard to find — take the Elevador do Torel on Rua São José. Worth the effort. Summer outdoor pool is lovely.",duration:"1 hr",price:"Free",mapsQuery:"Jardim do Torel Lisboa"},
+  {id:37,tier:3,name:"Monsanto Forest Park",neighborhood:"Monsanto",lat:38.7228,lng:-9.2101,category:["park","walk"],description:"Lisbon's green lung — 900 hectares of oak and pine forest within the city, with hiking trails, panoramic lookouts over the entire city, and perfect picnic spots. Parque de Montes Claros lookout at sunset is extraordinary.",tip:"Best explored by bike (rent at LX Factory nearby) or car. Bring a picnic for the lookout. Combine with LX Factory visit.",duration:"2–4 hrs",price:"Free",mapsQuery:"Parque Florestal de Monsanto Lisboa"}
+];
+
+// ════════════════════════════
+// LEGEND OF MUSTS DATA
+// ════════════════════════════
+const musts = [
+  {emoji:"🥐",title:"Try a warm pastel de nata",where:"At Pastéis de Belém — eat at the marble counter",activityId:1},
+  {emoji:"🚃",title:"Board Tram 28 at dawn",where:"Martim Moniz before 9am — windows down, Alfama breeze",activityId:34},
+  {emoji:"🌅",title:"Sunset at Miradouro da Graça",where:"Cold beer, golden light over the castle and river",activityId:3},
+  {emoji:"🎶",title:"Hear fado in a chapel",where:"Mesa de Frades — candlelit, azulejo walls, 12 tables",activityId:9},
+  {emoji:"🦀",title:"Order live seafood at Ramiro",where:"No reservations, no menu — that's the whole ritual",activityId:2},
+  {emoji:"🏰",title:"Walk Alfama before 9am",where:"Cobblestones, cats, laundry — before the crowds arrive",activityId:4},
+  {emoji:"🚡",title:"Ride the Bica funicular",where:"Lisbon's steepest street through working-class Bairro",activityId:21},
+  {emoji:"📚",title:"Livraria Bertrand (1732)",where:"World's oldest bookshop — still open, still wonderful",activityId:21},
+  {emoji:"🌿",title:"Príncipe Real on a Saturday",where:"Organic market, Embaixada palace, the 150yr cedar tree",activityId:23},
+  {emoji:"🛍",title:"Sunday at LX Factory",where:"Outdoor market, Ler Devagar bookshop, under the bridge",activityId:10},
+  {emoji:"🍷",title:"Drink ginjinha at Rossio",where:"Sour cherry liqueur in a chocolate cup — since 1840",activityId:6},
+  {emoji:"🐟",title:"Eat bacalhau at least once",where:"Try bacalhau à brás, com broa, or assado — 365 recipes",activityId:9}
+];
+
+// ════════════════════════════
+// BIB GOURMANDS DATA
+// ════════════════════════════
+const bibSections = [
+  {
+    icon:"🥐", title:"Iconic Bites — Non-Negotiable",
+    items:[
+      {name:"Pastel de nata",where:"Pastéis de Belém (original since 1837) or Manteigaria, Chiado",desc:"Warm custard tart with cinnamon — crispy pastry shell, impossibly silky center. Portugal's most defining bite. Eat immediately.",price:"€",tip:"Order 3 minimum. Never settle for cold ones."},
+      {name:"Prego no pão",where:"Cervejaria Ramiro, Intendente",desc:"Medium-rare steak in a soft brioche bun — the best steak sandwich in Portugal, ordered after your seafood as the traditional closer.",price:"€12–15",tip:"Ask for it medium (ao ponto). Only at Ramiro."},
+      {name:"Ginjinha",where:"Ginjinha Sem Rival, near Rossio Square",desc:"Sour cherry liqueur served in a tiny edible chocolate cup. A Lisbon tradition since 1840. You drink it standing at a counter.",price:"€1.50",tip:"Order 'com ela' (with the cherry at the bottom). It's the point."},
+      {name:"Bifana",where:"Any local tasca in Alfama or Mouraria",desc:"Slow-cooked pork in spiced sauce on a soft roll — Lisbon's working-class soul food, eaten standing at a zinc counter.",price:"€2–4",tip:"Best at neighborhood tascas that have been serving them for decades."},
+      {name:"Pastel de bacalhau",where:"Time Out Market or Tasca do Chico",desc:"Fried salt cod cake — crispy outside, fluffy within. The essential Portuguese bar snack, made with bacalhau (salt cod), potato, and parsley.",price:"€2–3",tip:"Test multiple versions across the city — quality varies dramatically."}
+    ]
+  },
+  {
+    icon:"☀️", title:"Breakfast & Morning Rituals",
+    items:[
+      {name:"Pastéis de Belém",where:"Rua de Belém 84–92, Belém",desc:"The original. Morning light, marble counter, warm tarts dusted with cinnamon and powdered sugar. The Antiga Confeitaria has been open since 1837.",price:"€",tip:"Go before 9am. Sit inside in the tiled rooms for the full atmosphere."},
+      {name:"Manteigaria",where:"Rua do Loreto 2, Chiado",desc:"Best pastel de nata in the city center — watch them made continuously in a glass kitchen. Always fresh, always warm.",price:"€",tip:"Pair with a bica (espresso). Order 3 minimum — one is a tragedy."},
+      {name:"A Padaria Portuguesa",where:"Multiple locations citywide",desc:"Beloved local bakery chain — excellent queijadas, croissants, and the full Portuguese breakfast spread at honest prices. Join the queue of locals.",price:"€",tip:"The neighborhood version of Lisbon's morning ritual. Go to the Príncipe Real location."}
+    ]
+  },
+  {
+    icon:"🦐", title:"Seafood",
+    items:[
+      {name:"Cervejaria Ramiro",where:"Av. Almirante Reis 1, Intendente",desc:"The cathedral of Lisbon seafood since 1956. Art deco interior, no reservations, live tanks — order barnacles (percebes), stuffed crab, king prawns in garlic. Close with the legendary prego.",price:"€€€",tip:"Arrive 15 min before opening. Queue moves fast. Bring cash for the full ritual."},
+      {name:"Último Porto",where:"Cais da Viscondessa, Alcântara",desc:"Big charcoal grill at the docks under the 25 de Abril bridge — fresh fish and octopus with river views and zero pretense. Outdoor seating, Lisbon the way it should be.",price:"€€",tip:"Lunch on a sunny day. Order whatever the fisherman brought. Get there early."},
+      {name:"A Taberna do Mar",where:"Graça",desc:"Eight-table fusion tavern — Japanese technique meets Portuguese fish: sardine nigiri, mackerel ponzu, tuna tiradito. One of Lisbon's most inventive kitchens.",price:"€€€",tip:"Book weeks ahead. Eight tables only. Surrender to the chef's vision completely."}
+    ]
+  },
+  {
+    icon:"🍷", title:"Tascas & Casual Dining",
+    items:[
+      {name:"Prado",where:"Travessa das Pedras Negras 2, Mouraria",desc:"Farm-to-table pioneer with 100% local, seasonal, organic ingredients. Handwritten daily menu based on farm arrivals. Unpretentious space, quietly exceptional cooking.",price:"€€€",tip:"No menu online — call and ask what's coming. Book 1–2 weeks ahead."},
+      {name:"Taberna Sal Grosso",where:"Alfama",desc:"Authentic tasca with chalkboard menu that changes every day — slow-cooked pork, excellent octopus, house wine that earns its price. The real Alfama.",price:"€–€€",tip:"Arrive early for lunch — it fills immediately and closes when the food runs out."},
+      {name:"O Velho Eurico",where:"Mouraria, near São Jorge Castle",desc:"Tiny spot on a sun-washed square near the castle walls — piglet empanada, house wine, locals who've eaten here for 30 years.",price:"€€",tip:"Eat on the terrace, not inside. Order the leitão (suckling pig) if it's on."},
+      {name:"50 Maravilhas",where:"Alcântara",desc:"A traditional tasca with essentially no tourists — scrambled eggs with farinheira (smoked sausage), serradura dessert, genuine Lisbon without the performance.",price:"€€",tip:"Worth the tram ride to Alcântara. Go for lunch. Combine with LX Factory."}
+    ]
+  },
+  {
+    icon:"⭐", title:"Fine Dining",
+    items:[
+      {name:"Belcanto ⭐⭐",where:"Largo de São Carlos 10, Chiado",desc:"José Avillez's crown jewel — two Michelin stars. Tasting menus reimagine Portuguese culinary history through avant-garde technique. One of Iberia's finest restaurants.",price:"€€€€",tip:"Book 2–3 months ahead. The shorter lunch tasting menu is exceptional value. Dress smartly."},
+      {name:"Alma ⭐⭐",where:"Rua Anchieta 15, Chiado",desc:"Henrique Sá Pessoa's elevated Portuguese — two Michelin stars in an intimate Chiado setting. Global technique, deeply Portuguese ingredient sourcing.",price:"€€€€",tip:"Seasonal tasting menu. The wine pairing by their sommelier is exceptional."},
+      {name:"VIBE by Mattia Stanchieri",where:"Lisbon",desc:"Michelin-recommended 2025 — 7-course Mediterranean-modern tasting menu blending Iberian and Italian influences. Innovative and accessible.",price:"€€€",tip:"More accessible price point than Belcanto or Alma. Excellent for a modern tasting introduction."},
+      {name:"Encanto",where:"Largo São Carlos, Chiado",desc:"José Avillez's all-vegetarian fine dining — one of the rare vegetarian tasting menus in Lisbon. Extraordinary vegetable-forward Portuguese cuisine.",price:"€€€€",tip:"Exceptional for vegetarians. Book well ahead."}
+    ]
+  },
+  {
+    icon:"🎶", title:"Fado Dining",
+    items:[
+      {name:"Mesa de Frades",where:"Rua dos Remédios 139A, Alfama",desc:"Fado in a former 18th-century chapel, twelve tables, blue azulejo walls that glow by candlelight. Acclaimed fadistas, traditional food. The most atmospheric fado experience in Lisbon.",price:"€€€",tip:"Book 2–3 weeks ahead. Show starts 10pm. Smart-casual. Visit Museu do Fado first for context."},
+      {name:"A Tasca do Chico",where:"Rua do Diário de Notícias 39, Bairro Alto",desc:"Casual fado tasca with wooden tables, house wine, no tourist gimmicks. Two shows nightly. The raw, unpolished emotion of fado in its natural habitat.",price:"€€",tip:"Two shows (~8pm and 10:30pm). Book both meals. The Alfama walk and this dinner make a perfect Lisbon evening."},
+      {name:"Parreirinha de Alfama",where:"Beco do Espírito Santo 1, Alfama",desc:"One of Lisbon's older fado houses — serves traditional Portuguese meals alongside intimate performances in a classic Alfama setting. Older crowd, traditional atmosphere.",price:"€€€",tip:"Reserve ahead. The audience is primarily Portuguese — the best sign."}
+    ]
+  },
+  {
+    icon:"🏛️", title:"Food Halls & Markets",
+    items:[
+      {name:"Time Out Market",where:"Av. 24 de Julho 49, Cais do Sodré",desc:"28 stalls curated by Time Out Lisboa — Michelin-starred chef counters alongside pastelarias, natural wine bars, and regional Portuguese food. Europe's finest food hall.",price:"€€",tip:"Go 12:30pm before lunch rush. Don't miss: Manteigaria natas, Zero Zero pizza, Chef Sá Pessoa's stall."},
+      {name:"LX Factory Sunday Market",where:"Rua Rodrigues de Faria 103, Alcântara",desc:"Outdoor artisan market every Sunday — street food, local food producers, craft, and vintage, with live music and the incomparable Ler Devagar bookshop.",price:"€–€€",tip:"10am–6pm Sundays only. Come for the market, stay for the bookshop."},
+      {name:"Mercado de Campo de Ourique",where:"Rua Coelho da Rocha, Campo de Ourique",desc:"The locals' food hall — neighborhood market with fresh produce stalls and excellent casual restaurants. Less touristy than Time Out, more authentic daily experience.",price:"€–€€",tip:"Better for a real Lisbon lunch experience. The neighborhood around it is lovely for a walk."}
+    ]
+  }
+];
+
+// ════════════════════════════
+// SOURCES
+// ════════════════════════════
+const sources = [
+  {title:"The Infatuation — Best Restaurants in Lisbon",url:"https://www.theinfatuation.com/lisbon/guides/best-restaurants-lisbon-portugal"},
+  {title:"Portugal Magik — Best Restaurants 2025",url:"https://portugal-magik.com/the-15-best-restaurants-in-lisbon-in-2025-where-to-eat-like-a-local-and-a-gourmet/"},
+  {title:"Visit My Lisbon — Miradouros Guide",url:"https://visitmylisbon.com/best-lisbon-viewpoints-miradouros-where-to-find-the-most-stunning-views/"},
+  {title:"Roadbook — Best Shopping in Lisbon",url:"https://roadbook.com/lisbon/city-guide/best-shopping-lisbon/"},
+  {title:"Lonely Planet — Best Parks in Lisbon",url:"https://www.lonelyplanet.com/articles/best-parks-lisbon"},
+  {title:"Curated Places — Independent Boutiques Lisbon",url:"https://www.curated-places.com/post/exploring-more-of-the-best-independent-clothes-shops-boutiques-and-concept-stores-in-lisbon"},
+  {title:"Inside Lisbon — Hidden Gems Guide",url:"https://www.insidelisbon.com/en/blogpost/lisbon-hidden-gems-guide"},
+  {title:"Portugal Wander — Alfama Complete Guide",url:"https://portugalwander.com/alfama-lisbon"},
+  {title:"Devour Tours — Mercado da Ribeira Guide",url:"https://devourtours.com/blog/mercado-da-ribeira-lisbon/"},
+  {title:"Visit Portugal Blog — Alfama, Fado & Cuisine",url:"https://visitportugal.blog/2025/03/05/explore-alfama-the-soul-of-lisbons-fado-and-cuisine/"},
+  {title:"Jetsetting Fools — Scenic Viewpoints Lisbon",url:"https://jetsettingfools.com/10-scenic-viewpoints-in-lisbon/"},
+  {title:"Lisbon Lisboa Portugal — Parks & Gardens",url:"https://lisbonlisboaportugal.com/lisbon-sights/lisbon-parks-gardens-green-areas.html"}
+];
+
+// ════════════════════════════
+// STATE
+// ════════════════════════════
+let filterCat='all', filterTier='all', searchText='';
+let plannerOpen=true, numDays=3;
+let plan={};
+let markers={};
+let map;
+let sourcesOpen=false;
+
+// ════════════════════════════
+// MAP INIT
+// ════════════════════════════
+function initMap(){
+  map=L.map('map',{zoomControl:true}).setView([38.718,-9.145],13);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
+    attribution:'© OpenStreetMap contributors © CARTO', maxZoom:19
+  }).addTo(map);
+  activities.forEach(a=>{
+    const col=a.tier===1?'#C4562A':a.tier===2?'#1B5276':'#1E6B3C';
+    const sz=a.tier===1?16:a.tier===2?13:11;
+    const icon=L.divIcon({
+      html:`<div style="background:${col};width:${sz}px;height:${sz}px;border-radius:50%;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,.35)"></div>`,
+      className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]
+    });
+    const tagHtml=a.category.map(c=>`<span class="tag-chip tag-${c}" style="font-size:.58rem;padding:1px 4px">${c}</span>`).join('');
+    const popup=`<div class="map-popup" style="min-width:165px">
+      <h4>${a.name}</h4>
+      <div class="mp-hood">${a.neighborhood}</div>
+      <div class="mp-tags">${tagHtml}</div>
+      <a class="mp-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.mapsQuery)}" target="_blank">📍 Open in Maps ↗</a>
+    </div>`;
+    const m=L.marker([a.lat,a.lng],{icon}).addTo(map).bindPopup(popup,{maxWidth:240});
+    m.on('click',()=>highlightCard(a.id));
+    markers[a.id]=m;
+  });
+}
+
+// ════════════════════════════
+// RENDER MUSTS STRIP
+// ════════════════════════════
+function renderMusts(){
+  const scroll=document.getElementById('musts-scroll');
+  musts.forEach(m=>{
+    const el=document.createElement('div');
+    el.className='must-card';
+    el.innerHTML=`<span class="must-emoji">${m.emoji}</span><div class="must-text"><span class="must-title">${m.title}</span><span class="must-where">${m.where}</span></div>`;
+    el.addEventListener('click',()=>{
+      switchTab('experiences');
+      focusOnMap(m.activityId);
+    });
+    scroll.appendChild(el);
+  });
+}
+
+// ════════════════════════════
+// RENDER BIB GOURMANDS
+// ════════════════════════════
+function renderBib(){
+  const container=document.getElementById('bib-content');
+  bibSections.forEach(s=>{
+    const sec=document.createElement('div');
+    sec.className='bib-section';
+    sec.innerHTML=`<div class="bib-section-head">
+      <span class="bib-section-icon">${s.icon}</span>
+      <span class="bib-section-title">${s.title}</span>
+    </div>
+    ${s.items.map(item=>`
+      <div class="bib-item">
+        <div class="bib-item-top">
+          <div class="bib-item-name">${item.name}</div>
+          <span class="bib-price">${item.price}</span>
+        </div>
+        <div class="bib-where">📍 ${item.where}</div>
+        <div class="bib-desc">${item.desc}</div>
+        ${item.tip?`<div class="bib-tip-text"><strong>Tip:</strong> ${item.tip}</div>`:''}
+      </div>`).join('')}`;
+    container.appendChild(sec);
+  });
+  // Sources at the bottom of bib
+  const srcSec=document.createElement('div');
+  srcSec.className='sources-section';
+  srcSec.innerHTML=`<div class="sources-toggle" onclick="toggleSourcesBib()">
+    <span class="sources-title">📚 Sources &amp; Credits</span>
+    <span class="sources-chevron" id="sources-chevron-bib">▾</span>
+  </div>
+  <div class="sources-list" id="sources-list-bib" style="display:none">
+    ${sources.map(s=>`<a class="source-link" href="${s.url}" target="_blank">${s.title}</a>`).join('')}
+  </div>`;
+  container.appendChild(srcSec);
+}
+
+function toggleSourcesBib(){
+  const list=document.getElementById('sources-list-bib');
+  const chev=document.getElementById('sources-chevron-bib');
+  const open=list.style.display==='none';
+  list.style.display=open?'flex':'none';
+  chev.classList.toggle('open',open);
+}
+
+// ════════════════════════════
+// RENDER SOURCES (Experiences)
+// ════════════════════════════
+function renderSources(){
+  const list=document.getElementById('sources-list');
+  sources.forEach(s=>{
+    const a=document.createElement('a');
+    a.className='source-link';
+    a.href=s.url;
+    a.target='_blank';
+    a.textContent=s.title;
+    list.appendChild(a);
+  });
+}
+
+function toggleSources(){
+  sourcesOpen=!sourcesOpen;
+  document.getElementById('sources-list').style.display=sourcesOpen?'flex':'none';
+  document.getElementById('sources-chevron').classList.toggle('open',sourcesOpen);
+}
+
+// ════════════════════════════
+// TAB SWITCHER
+// ════════════════════════════
+function switchTab(tab){
+  document.querySelectorAll('.panel-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  const expView=document.getElementById('view-experiences');
+  const bibView=document.getElementById('view-gourmands');
+  if(tab==='experiences'){
+    expView.style.display='flex'; bibView.style.display='none';
+  } else {
+    expView.style.display='none'; bibView.style.display='flex';
+  }
+}
+
+// ════════════════════════════
+// RENDER CARDS
+// ════════════════════════════
+function getFiltered(){
+  return activities.filter(a=>{
+    if(filterCat!=='all'&&!a.category.includes(filterCat))return false;
+    if(filterTier!=='all'&&a.tier!==parseInt(filterTier))return false;
+    if(searchText){
+      const q=searchText;
+      if(!a.name.toLowerCase().includes(q)&&
+         !a.neighborhood.toLowerCase().includes(q)&&
+         !a.description.toLowerCase().includes(q)&&
+         !a.category.join(' ').includes(q))return false;
+    }
+    return true;
+  });
+}
+
+function renderCards(){
+  const filtered=getFiltered();
+  document.getElementById('results-info').textContent=`Showing ${filtered.length} of ${activities.length} experiences`;
+  const list=document.getElementById('cards-list');
+  // Remove only card elements (keep sources section at bottom)
+  Array.from(list.querySelectorAll('.card')).forEach(el=>el.remove());
+  // Insert cards before sources section
+  const srcSection=document.getElementById('sources-section');
+  filtered.forEach(a=>{
+    const inPlan=plan[a.id]!==undefined;
+    const mapsUrl=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.mapsQuery)}`;
+    const tags=a.category.map(c=>`<span class="tag-chip tag-${c}">${c}</span>`).join('');
+    const el=document.createElement('div');
+    el.className='card'+(inPlan?' highlighted':'');
+    el.id=`card-${a.id}`;
+    el.dataset.id=a.id;
+    el.innerHTML=`
+      <div class="card-header">
+        <div style="flex:1">
+          <div class="card-neighborhood">${a.neighborhood}</div>
+          <div class="card-title">${a.name}</div>
+        </div>
+        <div class="tier-dot tier-${a.tier}-dot" title="Tier ${a.tier}"></div>
+      </div>
+      <div class="card-tags">${tags}</div>
+      <div class="card-desc">${a.description}</div>
+      ${a.mustOrder?`<div class="card-tip tip-order"><strong>Must-order:</strong> ${a.mustOrder}</div>`:''}
+      ${a.tip?`<div class="card-tip tip-info"><strong>Local tip:</strong> ${a.tip}</div>`:''}
+      ${a.route?`<div class="card-tip tip-route"><strong>Route:</strong> ${a.route}</div>`:''}
+      <div class="card-footer">
+        <div class="card-meta-items">
+          ${a.duration?`<span>⏱ ${a.duration}</span>`:''}
+          ${a.price?`<span>💰 ${a.price}</span>`:''}
+        </div>
+        <div class="card-actions">
+          <a href="${mapsUrl}" target="_blank" class="btn-maps" onclick="event.stopPropagation()">📍 Maps</a>
+          <button class="btn-add ${inPlan?'planned':''}" onclick="onAddClick(event,${a.id})">
+            ${inPlan?`✓ Day ${plan[a.id]}`:'＋ Plan'}
+          </button>
+        </div>
+      </div>`;
+    el.addEventListener('click',e=>{
+      if(e.target.closest('.btn-add,.btn-maps,a'))return;
+      focusOnMap(a.id);
+    });
+    list.insertBefore(el,srcSection);
+  });
+
+  // Update marker opacity
+  const visIds=new Set(filtered.map(a=>a.id));
+  Object.entries(markers).forEach(([id,m])=>{
+    const el=m.getElement();
+    if(el)el.style.opacity=visIds.has(parseInt(id))?'1':'0.18';
+  });
+}
+
+function focusOnMap(id){
+  const a=activities.find(x=>x.id===id);
+  if(!a)return;
+  map.setView([a.lat,a.lng],16,{animate:true});
+  markers[id].openPopup();
+  highlightCard(id);
+}
+
+function highlightCard(id){
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('highlighted'));
+  const c=document.getElementById(`card-${id}`);
+  if(c){c.classList.add('highlighted');c.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+
+// ════════════════════════════
+// FILTERS
+// ════════════════════════════
+document.querySelectorAll('.filter-tag').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.filter-tag').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    filterCat=btn.dataset.cat;
+    renderCards();
+  });
+});
+
+document.querySelectorAll('.tier-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tier-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    filterTier=btn.dataset.tier;
+    renderCards();
+  });
+});
+
+document.getElementById('search-input').addEventListener('input',e=>{
+  searchText=e.target.value.toLowerCase().trim();
+  renderCards();
+});
+
+// ════════════════════════════
+// DAY PLANNER
+// ════════════════════════════
+function togglePlanner(){
+  plannerOpen=!plannerOpen;
+  document.getElementById('planner-body').style.display=plannerOpen?'block':'none';
+  document.getElementById('toggle-btn').textContent=plannerOpen?'▼':'▲';
+}
+
+function updateDays(){
+  numDays=parseInt(document.getElementById('days-select').value);
+  Object.keys(plan).forEach(id=>{if(plan[id]>numDays)delete plan[id];});
+  renderDayPlan();
+  renderCards();
+}
+
+let pendingId=null;
+function onAddClick(e,id){
+  e.stopPropagation();
+  if(plan[id]!==undefined){
+    delete plan[id];
+    renderDayPlan();renderCards();updateBadge();closeDayPopup();
+    return;
+  }
+  showDayPopup(e,id);
+}
+
+function showDayPopup(e,id){
+  pendingId=id;
+  const popup=document.getElementById('day-popup');
+  const opts=document.getElementById('day-opts');
+  opts.innerHTML='';
+  for(let d=1;d<=numDays;d++){
+    const div=document.createElement('div');
+    div.className='day-opt';
+    div.textContent=`Day ${d}`;
+    div.addEventListener('click',ev=>{
+      ev.stopPropagation();
+      plan[pendingId]=d;
+      renderDayPlan();renderCards();updateBadge();
+      closeDayPopup();
+      if(plannerOpen){
+        const col=document.getElementById('days-grid').children[d-1];
+        if(col)col.scrollIntoView({behavior:'smooth',inline:'nearest'});
+      }
+    });
+    opts.appendChild(div);
+  }
+  const btn=e.currentTarget;
+  const r=btn.getBoundingClientRect();
+  popup.style.left=Math.max(4,Math.min(r.left,window.innerWidth-145))+'px';
+  popup.style.top=(r.top-8)+'px';
+  popup.style.transform='translateY(-100%)';
+  popup.classList.add('open');
+}
+
+function closeDayPopup(){
+  document.getElementById('day-popup').classList.remove('open');
+  pendingId=null;
+}
+
+document.addEventListener('click',closeDayPopup);
+document.getElementById('day-popup').addEventListener('click',e=>e.stopPropagation());
+
+function updateBadge(){
+  const n=Object.keys(plan).length;
+  document.getElementById('plan-badge').textContent=n===0?'0 added':`${n} added`;
+}
+
+function renderDayPlan(){
+  const grid=document.getElementById('days-grid');
+  grid.innerHTML='';
+  for(let d=1;d<=numDays;d++){
+    const dayActs=activities.filter(a=>plan[a.id]===d);
+    const mins=dayActs.reduce((acc,a)=>{
+      const m=(a.duration||'').match(/(\d+)/);
+      return acc+(m?parseInt(m[1])*(a.duration.includes('hr')?60:1):0);
+    },0);
+    const timeStr=mins>0?`~${Math.floor(mins/60)}h${mins%60>0?(mins%60)+'m':''}` :'';
+    const col=document.createElement('div');
+    col.className='day-col';
+    col.innerHTML=`
+      <div class="day-col-header">
+        <div class="day-col-title">Day ${d}</div>
+        ${timeStr?`<span class="day-time-est">${timeStr}</span>`:''}
+      </div>
+      ${dayActs.length===0?`<div class="day-empty">Click ＋ Plan to add</div>`:''}
+      ${dayActs.map(a=>`
+        <div class="day-item" onclick="focusOnMap(${a.id})">
+          <span class="tier-dot tier-${a.tier}-dot" style="width:7px;height:7px;flex-shrink:0"></span>
+          <span class="day-item-name">${a.name}</span>
+          <button class="day-remove" onclick="removeFromPlan(event,${a.id})" title="Remove">×</button>
+        </div>`).join('')}`;
+    grid.appendChild(col);
+  }
+  updateBadge();
+}
+
+function removeFromPlan(e,id){
+  e.stopPropagation();
+  delete plan[id];
+  renderDayPlan();renderCards();updateBadge();
+}
+
+// ════════════════════════════
+// BOOT
+// ════════════════════════════
+initMap();
+renderMusts();
+renderBib();
+renderSources();
+renderCards();
+renderDayPlan();
+</script>
+</body>
+</html>
